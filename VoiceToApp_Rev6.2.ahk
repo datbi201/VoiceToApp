@@ -1,7 +1,7 @@
 ﻿#Requires AutoHotkey v2.0
 #SingleInstance Force
 ; ============================================================
-; VoiceToApp (Unified) - Rev6.1
+; VoiceToApp (Unified) - Rev6.2
 ; Ban o cua so A. Bam vao o nhap chu thi hien nut mic nho; bam nut mic (hoac phim tat
 ; bat/tat ghi am, mac dinh F8) de bat/dung mic cua ung dung B (Agy/Claude/Gemini/GPT),
 ; chu duoc dan ve A va giu nguyen clipboard goc.
@@ -78,6 +78,7 @@ micHost := 0
 clickX := 0
 clickY := 0
 clickWin := 0
+clickShape := ""
 recheck := 0
 lastFw := ""
 settingsGui := 0
@@ -211,7 +212,7 @@ ShowWinInfo() {
     MouseGetPos(&mx, &my, &h)
     boxInfo := 0
     ok := LooksLikeInput(mx, my, &why, &boxInfo)
-    Tip("Tien trinh: " WinGetProcessName(h) " | Tieu de: " WinGetTitle(h) " | O nhap chu (cua so dang active): " (ok ? "CO" : "khong") " [" why "]", 9000)
+    Tip("Tiến trình: " WinGetProcessName(h) " | Tiêu đề: " WinGetTitle(h) " | Ô nhập chữ (cửa sổ đang active): " (ok ? "CÓ" : "không") " [" why "]", 9000)
 }
 
 ; Tim tat ca cua so B khop danh sach mau
@@ -293,7 +294,7 @@ DisplayFriendlyName() {
     s := ""
     for p in parts
         s .= (s = "" ? "" : " + ") p
-    return cnt " man (" s ")"
+    return cnt " màn (" s ")"
 }
 
 LayoutSection() {
@@ -343,7 +344,7 @@ Calib(name) {
     global pinnedHwnd
     bHwnd := FindB()
     if !bHwnd {
-        Tip("Khong tim thay cua so " APP_NAME ". Hay mo truoc.", 4000)
+        Tip("Không tìm thấy cửa sổ " APP_NAME ". Hãy mở trước.", 4000)
         WriteLog("Calib " name " that bai: khong tim thay cua so " APP_NAME)
         return
     }
@@ -353,7 +354,7 @@ Calib(name) {
     if (hover != bHwnd && rootOwner != bHwnd) {
         pn := ""
         try pn := WinGetProcessName(hover)
-        Tip("Con tro dang o cua so '" pn "', khong phai cua so " APP_NAME " muc tieu. Chua luu.", 4000)
+        Tip("Con trỏ đang ở cửa sổ '" pn "', không phải cửa sổ " APP_NAME " mục tiêu. Chưa lưu.", 4000)
         WriteLog("Calib " name " bo qua: chuot o cua so khac (" pn ")")
         return
     }
@@ -376,7 +377,7 @@ Calib(name) {
             for k in ["Mic", "Input", "Stop"]
                 for ax in ["X", "Y"]
                     try IniDelete(ini, sec, k ax)
-            note := " | Kich thuoc cua so da doi: cac nut cu cua profile nay bi xoa, hay cai lai du 3 vi tri."
+            note := " | Kích thước cửa sổ đã đổi: các nút cũ của profile này bị xóa, hãy cài lại đủ 3 vị trí."
         }
     }
 
@@ -388,7 +389,7 @@ Calib(name) {
     WriteBIni("WinH", wh)
     WriteBIni("WinState", st)
     PlayBeep(1000, 60)
-    Tip("Da luu " name ": " (mx - wx) "," (my - wy) " | cua so " ww "x" wh " tai " wx "," wy note, 4500)
+    Tip("Đã lưu " name ": " (mx - wx) "," (my - wy) " | cửa sổ " ww "x" wh " tại " wx "," wy note, 4500)
     WriteLog("Calib " name " [" sec "] | chuot " mx "," my " | cua so " wx "," wy " " ww "x" wh " state=" st)
 }
 
@@ -426,7 +427,7 @@ EnsureLayout(hwnd) {
     if (sx = "" || sy = "") {
         if RectMatch(hwnd, 0, 0, sw, sh, false)
             return true
-        Tip("Kich thuoc cua so " APP_NAME " da doi. Hay cai lai (Cai dat > Vi tri nut).", 5000)
+        Tip("Kích thước cửa sổ " APP_NAME " đã đổi. Hãy cài lại (Cài đặt > Vị trí nút).", 5000)
         WriteLog("Layout cu: kich thuoc khong khop " sw "x" sh)
         return false
     }
@@ -441,13 +442,13 @@ EnsureLayout(hwnd) {
     if !cfgAutoLayout {
         if RectMatch(hwnd, sx, sy, sw, sh, false)
             return true
-        Tip("Kich thuoc cua so " APP_NAME " da doi. Hay cai lai (Cai dat > Vi tri nut).", 5000)
+        Tip("Kích thước cửa sổ " APP_NAME " đã đổi. Hãy cài lại (Cài đặt > Vị trí nút).", 5000)
         WriteLog("Tu dong xep cua so tat va kich thuoc khong khop " sw "x" sh)
         return false
     }
 
     if !OnScreen(sx, sy, sw, sh) {
-        Tip("Vi tri da luu cua " APP_NAME " nam ngoai man hinh. Hay cai lai (Cai dat > Vi tri nut).", 6000)
+        Tip("Vị trí đã lưu của " APP_NAME " nằm ngoài màn hình. Hãy cài lại (Cài đặt > Vị trí nút).", 6000)
         WriteLog("Layout ngoai man hinh: " sx "," sy " " sw "x" sh)
         return false
     }
@@ -476,7 +477,7 @@ EnsureLayout(hwnd) {
     if RectMatch(hwnd, sx, sy, sw, sh, false)
         return true
     WinGetPos(, , &w, &h, hwnd)
-    Tip("Khong dua duoc " APP_NAME " ve dung kich thuoc (" w "x" h " thay vi " sw "x" sh "). Hay cai lai (Cai dat > Vi tri nut).", 6000)
+    Tip("Không đưa được " APP_NAME " về đúng kích thước (" w "x" h " thay vì " sw "x" sh "). Hãy cài lại (Cài đặt > Vị trí nút).", 6000)
     WriteLog("Khong khop sau WinMove: " w "x" h " thay vi " sw "x" sh)
     return false
 }
@@ -485,12 +486,12 @@ ArrangeNow() {
     global bProc
     bHwnd := FindB()
     if !bHwnd {
-        Tip("Khong tim thay cua so " APP_NAME ". Hay mo truoc.", 4000)
+        Tip("Không tìm thấy cửa sổ " APP_NAME ". Hãy mở trước.", 4000)
         return
     }
     bProc := WinGetProcessName(bHwnd)
     if EnsureLayout(bHwnd)
-        Tip("Cua so " APP_NAME " da o dung vi tri da cai dat.")
+        Tip("Cửa sổ " APP_NAME " đã ở đúng vị trí đã cài đặt.")
 }
 
 ; ---------- CHUYEN CUA SO VA BAM ----------
@@ -553,7 +554,7 @@ ClickBtn(hwnd, name) {
     x := ReadBIni(name "X", "")
     y := ReadBIni(name "Y", "")
     if (x = "" || y = "") {
-        Tip("Chua cai dat vi tri " name " cho profile man hinh nay. Mo Cai dat > Vi tri nut.", 5000)
+        Tip("Chưa cài đặt vị trí " name " cho profile màn hình này. Mở Cài đặt > Vị trí nút.", 5000)
         WriteLog("Thieu toa do nut " name " trong profile " LayoutSection())
         return false
     }
@@ -607,13 +608,13 @@ MicClicked(*) {
 MicContextMenu(*) {
     ctxMenu := Menu()
     if recording {
-        ctxMenu.Add("Dung va dan chu", (*) => ToggleVoice())
-        ctxMenu.Add("Huy trang thai ghi am (khong dan)", (*) => ResetRecording())
+        ctxMenu.Add("Dừng và dán chữ", (*) => ToggleVoice())
+        ctxMenu.Add("Hủy trạng thái ghi âm (không dán)", (*) => ResetRecording())
         ctxMenu.Add()
     }
-    ctxMenu.Add("An nut mic", (*) => MicHide())
-    ctxMenu.Add("Cai dat...", (*) => ShowSettings())
-    ctxMenu.Add("Tam dung VoiceToApp", (*) => TrayToggleRun())
+    ctxMenu.Add("Ẩn nút mic", (*) => MicHide())
+    ctxMenu.Add("Cài đặt...", (*) => ShowSettings())
+    ctxMenu.Add(paused ? "Tiếp tục VoiceToApp" : "Tạm dừng VoiceToApp", (*) => TrayToggleRun())
     ctxMenu.Show()
 }
 
@@ -686,11 +687,12 @@ MicTick() {
 }
 
 OnAnyClick() {
-    global clickX, clickY, clickWin, recheck
+    global clickX, clickY, clickWin, clickShape, recheck
     if (!cfgOn || !micGui || paused || recording || toggling)
         return
     if (settingsGui || pickGui || calibName != "")
         return
+    clickShape := A_Cursor
     MouseGetPos(&clickX, &clickY, &clickWin)
     if IsOwnWindow(clickWin)
         return
@@ -763,13 +765,13 @@ LooksLikeInput(x, y, &why, &boxInfo) {
         lastFw := info.fw
         boxInfo := info
         why .= " | uia=" info.ctype " aria=" (info.aria != "" ? info.aria : "-") " value=" (info.hasVal ? 1 : 0)
-        why .= " ghi_duoc=" ((info.hasVal && !info.ro) ? 1 : 0) " text=" (info.tp ? 1 : 0) " focus=" (info.kf ? 1 : 0)
+        why .= " ghi_duoc=" ((info.hasVal && !info.ro) ? 1 : 0) " text=" (info.tp ? 1 : 0) " textRo=" (info.textRo = "" ? "-" : info.textRo) " focus=" (info.kf ? 1 : 0)
         why .= " fw=" (info.fw != "" ? info.fw : "-")
         if info.pwd {
             why .= " | o mat khau"
             return false
         }
-        if ClassifyInput(info) {
+        if ClassifyInput(info, shape, clickShape) {
             if (info.ctype = 50004 && info.r > info.l
                 && (x < info.l - 24 || x > info.r + 24 || y < info.t - 24 || y > info.b + 24)) {
                 why .= " | bam ngoai o nhap (" info.l "," info.t "," info.r "," info.b ")"
@@ -785,7 +787,7 @@ LooksLikeInput(x, y, &why, &boxInfo) {
     return false
 }
 
-ClassifyInput(info) {
+ClassifyInput(info, shape := "", preShape := "") {
     if (!info.en || !info.kf)
         return false
     role := StrLower(info.aria)
@@ -796,8 +798,17 @@ ClassifyInput(info) {
         return !ro
     if (info.ctype = 50030)                                ; Document
         return (info.hasVal && !info.ro)
-    if (info.ctype = 50026 || info.ctype = 50025 || info.ctype = 50033)   ; Group, Custom, Pane
-        return (info.hasVal && !info.ro)
+    if (info.ctype = 50026 || info.ctype = 50025 || info.ctype = 50033) { ; Group, Custom, Pane (Zalo / Electron)
+        if (info.hasVal && !info.ro)
+            return true
+        if (info.tp && !ro) {
+            if (info.textRo = 0)
+                return true
+            if (info.textRo = "" && (shape = "IBeam" || preShape = "IBeam"))
+                return true
+        }
+        return false
+    }
     return false
 }
 
@@ -828,6 +839,38 @@ UiaProp(el, propId) {
     return r
 }
 
+; Kiem tra TextRange co thuoc tinh IsReadOnly (40015). Tra ve 1 (read-only), 0 (ghi duoc), "" (khong ho tro).
+UiaTextIsReadOnly(el) {
+    pat := 0
+    rng := 0
+    try {
+        ComCall(16, el, "int", 10014, "ptr*", &pat)
+        if !pat
+            return ""
+        ComCall(7, pat, "ptr*", &rng)
+        if !rng {
+            ObjRelease(pat)
+            return ""
+        }
+        v := Buffer(24, 0)
+        ComCall(9, rng, "int", 40015, "ptr", v)
+        vt := NumGet(v, 0, "ushort")
+        res := ""
+        if (vt = 11)
+            res := (NumGet(v, 8, "short") != 0) ? 1 : 0
+        DllCall("oleaut32\VariantClear", "ptr", v)
+        ObjRelease(rng)
+        ObjRelease(pat)
+        return res
+    } catch {
+        if rng
+            ObjRelease(rng)
+        if pat
+            ObjRelease(pat)
+        return ""
+    }
+}
+
 ; Chi so ham (vtable): IUIAutomation 8 = GetFocusedElement;
 ; IUIAutomationElement 10 = GetCurrentPropertyValue, 43 = BoundingRectangle
 UiaProbe() {
@@ -843,7 +886,9 @@ UiaProbe() {
         ComCall(43, el, "ptr", rc)
         ct := UiaProp(el, 30003)
         ct := (ct = "") ? 0 : ct
-        info := {ctype: ct, kf: (UiaProp(el, 30009) = 1), en: (UiaProp(el, 30010) = 1), pwd: (UiaProp(el, 30019) = 1), fw: UiaProp(el, 30024), tp: (UiaProp(el, 30040) = 1), hasVal: (UiaProp(el, 30043) = 1), ro: (UiaProp(el, 30046) = 1), aria: UiaProp(el, 30101), l: NumGet(rc, 0, "int"), t: NumGet(rc, 4, "int"), r: NumGet(rc, 8, "int"), b: NumGet(rc, 12, "int")}
+        tp := (UiaProp(el, 30040) = 1)
+        textRo := tp ? UiaTextIsReadOnly(el) : ""
+        info := {ctype: ct, kf: (UiaProp(el, 30009) = 1), en: (UiaProp(el, 30010) = 1), pwd: (UiaProp(el, 30019) = 1), fw: UiaProp(el, 30024), tp: tp, textRo: textRo, hasVal: (UiaProp(el, 30043) = 1), ro: (UiaProp(el, 30046) = 1), aria: UiaProp(el, 30101), l: NumGet(rc, 0, "int"), t: NumGet(rc, 4, "int"), r: NumGet(rc, 8, "int"), b: NumGet(rc, 12, "int")}
         ObjRelease(el)
         return info
     } catch {
@@ -874,7 +919,7 @@ UiaReadFocusedText() {
         hasTxt := (UiaProp(el, 30040) = 1)
         ct := UiaProp(el, 30003)
         role := StrLower(UiaProp(el, 30101))
-        isEditable := (ct = 50004 || ct = 50003 || role = "textbox" || role = "searchbox" || ((ct = 50026 || ct = 50025 || ct = 50033 || ct = 50030) && hasVal && !ro))
+        isEditable := (ct = 50004 || ct = 50003 || role = "textbox" || role = "searchbox" || ((ct = 50026 || ct = 50025 || ct = 50033 || ct = 50030) && hasVal && !ro) || ((ct = 50026 || ct = 50025 || ct = 50033) && hasTxt && !ro && UiaTextIsReadOnly(el) != 1))
         if (!isEditable || (hasVal && ro)) {
             ObjRelease(el)
             return ""
@@ -959,7 +1004,7 @@ ApplyToggleKey() {
             Hotkey(cfgKey, KeyToggle, "On")
             activeKey := cfgKey
         } catch as e {
-            Tip("Khong dat duoc phim tat '" cfgKey "': " e.Message, 6000)
+            Tip("Không đặt được phím tắt '" cfgKey "': " e.Message, 6000)
             WriteLog("Loi dat phim tat " cfgKey ": " e.Message)
         }
     }
@@ -1044,23 +1089,23 @@ EnsureBInputFocused(bHwnd, appInputKey) {
 
 CalibLabel(name) {
     if (name = "Mic")
-        return "nut MIC (bat ghi am)"
+        return "nút MIC (bật ghi âm)"
     if (name = "Input")
-        return "O NHAP CHU"
-    return "nut DUNG / XAC NHAN"
+        return "Ô NHẬP CHỮ"
+    return "nút DỪNG / XÁC NHẬN"
 }
 
 CalibStatus(name) {
     x := ReadBIni(name "X", "")
     y := ReadBIni(name "Y", "")
-    return (x = "" || y = "") ? "chua cai" : "da cai (" x ", " y ")"
+    return (x = "" || y = "") ? "chưa cài" : "đã cài (" x ", " y ")"
 }
 
 StartCalib(name) {
     global calibName
     bHwnd := FindB()
     if !bHwnd {
-        Tip("Khong tim thay cua so " APP_NAME ". Hay mo " APP_NAME " truoc roi cai lai.", 4000)
+        Tip("Không tìm thấy cửa sổ " APP_NAME ". Hãy mở " APP_NAME " trước rồi cài lại.", 4000)
         ShowSettings(1)
         return
     }
@@ -1069,7 +1114,7 @@ StartCalib(name) {
     Hotkey("Enter", CalibEnter, "On")
     Hotkey("NumpadEnter", CalibEnter, "On")
     Hotkey("Escape", CalibCancel, "On")
-    ToolTip("Re chuot len " CalibLabel(name) " cua " APP_NAME ", roi bam Enter.  (Esc de huy)", 20, 20)
+    ToolTip("Rê chuột lên " CalibLabel(name) " của " APP_NAME ", rồi bấm Enter.  (Esc để hủy)", 20, 20)
     SetTimer(CalibCancel, -90000)
 }
 
@@ -1093,12 +1138,12 @@ CalibEnter(*) {
 
 CalibCancel(*) {
     EndCalib()
-    Tip("Da huy cai dat vi tri.", 1500)
+    Tip("Đã hủy cài đặt vị trí.", 1500)
     ShowSettings(1)
 }
 
 WinInfoLater() {
-    Tip("Sau 3 giay se doc cua so duoi con tro chuot. Hay re chuot len cho can xem (o nhap chu cua ung dung khac).", 3000)
+    Tip("Sau 3 giây sẽ đọc cửa sổ dưới con trỏ chuột. Hãy rê chuột lên chỗ cần xem (ô nhập chữ của ứng dụng khác).", 3000)
     SetTimer(ShowWinInfo, -3200)
 }
 
@@ -1112,27 +1157,27 @@ SelectBWindow() {
     }
     wins := ListBWindows()
     if (wins.Length = 0) {
-        Tip("Khong co cua so " APP_NAME " nao dang mo.", 3500)
+        Tip("Không có cửa sổ " APP_NAME " nào đang mở.", 3500)
         return
     }
-    pg := Gui("+AlwaysOnTop", "Chon cua so " APP_NAME " muc tieu")
+    pg := Gui("+AlwaysOnTop", "Chọn cửa sổ " APP_NAME " mục tiêu")
     pg.SetFont("s10")
     pickGui := pg
-    pg.Add("Text", "w480", "Chon cua so " APP_NAME " ma ban muon dung lam noi nhan giong noi (huu ich khi mo nhieu cua so cung luc):")
+    pg.Add("Text", "w480", "Chọn cửa sổ " APP_NAME " mà bạn muốn dùng làm nơi nhận giọng nói (hữu ích khi mở nhiều cửa sổ cùng lúc):")
     lb := pg.Add("ListBox", "w480 r7")
     items := []
     selIdx := 1
     for idx, w in wins {
-        mark := (pinnedHwnd = w.hwnd) ? "[Dang ghim] " : ""
+        mark := (pinnedHwnd = w.hwnd) ? "[Đang ghim] " : ""
         items.Push(mark w.proc " | " w.title "  (#" w.hwnd ")")
         if (pinnedHwnd = w.hwnd)
             selIdx := idx
     }
     lb.Add(items)
     lb.Choose(selIdx)
-    bPin := pg.Add("Button", "xm y+12 w150 Default", "Ghim cua so nay")
-    bUnpin := pg.Add("Button", "x+8 w170", "Bo ghim (tu dong)")
-    bCancel := pg.Add("Button", "x+8 w100", "Dong")
+    bPin := pg.Add("Button", "xm y+12 w150 Default", "Ghim cửa sổ này")
+    bUnpin := pg.Add("Button", "x+8 w170", "Bỏ ghim (tự động)")
+    bCancel := pg.Add("Button", "x+8 w100", "Đóng")
 
     ClosePick(*) {
         global pickGui
@@ -1146,7 +1191,7 @@ SelectBWindow() {
             pinnedHwnd := wins[i].hwnd
             WriteLog("Ghim cua so B: #" pinnedHwnd " (" wins[i].title ")")
             ActivateWin(pinnedHwnd)
-            Tip("Da ghim cua so " APP_NAME ": " wins[i].title, 3000)
+            Tip("Đã ghim cửa sổ " APP_NAME ": " wins[i].title, 3000)
         }
         ClosePick()
     }
@@ -1154,7 +1199,7 @@ SelectBWindow() {
         global pinnedHwnd
         pinnedHwnd := 0
         WriteLog("Bo ghim cua so B")
-        Tip("Da bo ghim. Script se tu chon cua so " APP_NAME " phu hop.", 2500)
+        Tip("Đã bỏ ghim. Script sẽ tự chọn cửa sổ " APP_NAME " phù hợp.", 2500)
         ClosePick()
     }
     bPin.OnEvent("Click", DoPin)
@@ -1237,13 +1282,13 @@ SwitchApp(newApp) {
     if (newApp = APP_NAME)
         return
     if toggling {
-        Tip("Dang xu ly, thu lai sau it giay.", 2500)
+        Tip("Đang xử lý, thử lại sau ít giây.", 2500)
         return
     }
     if recording {
         ToggleVoice()
         if recording {
-            Tip("Chua dung duoc ghi am hien tai, chua doi ung dung B.", 3500)
+            Tip("Chưa dừng được ghi âm hiện tại, chưa đổi ứng dụng B.", 3500)
             return
         }
     }
@@ -1267,27 +1312,27 @@ SwitchApp(newApp) {
         else
             appSubMenu.Uncheck(lbl)
     }
-    newPin := "Chon cua so " APP_NAME " muc tieu..."
-    newArr := "Dua cua so " APP_NAME " ve vi tri da luu"
+    newPin := "Chọn cửa sổ " APP_NAME " mục tiêu..."
+    newArr := "Đưa cửa sổ " APP_NAME " về vị trí đã lưu"
     try A_TrayMenu.Rename(trayPinName, newPin)
     trayPinName := newPin
     try A_TrayMenu.Rename(trayArrName, newArr)
     trayArrName := newArr
     SetTrayState()
     WriteLog("Chuyen ung dung B: " oldApp " -> " APP_NAME)
-    Tip("Da chuyen ung dung B sang: " APP_NAME, 2500)
+    Tip("Đã chuyển ứng dụng B sang: " APP_NAME, 2500)
 }
 
 ResetRecording() {
     global recording
     if !recording {
-        Tip("Khong o trang thai ghi am.", 2000)
+        Tip("Không ở trạng thái ghi âm.", 2000)
         return
     }
     recording := false
     ToolTip()
     WriteLog("Dat lai trang thai ghi am thu cong (recording := false)")
-    Tip("Da dat lai trang thai ghi am.", 2500)
+    Tip("Đã đặt lại trạng thái ghi âm.", 2500)
 }
 
 SetupTray() {
@@ -1296,10 +1341,10 @@ SetupTray() {
         try A_TrayMenu.Delete(nm)
     }
     A_TrayMenu.Add()
-    trayRunName := "Tam dung (bam trai bieu tuong)"
+    trayRunName := "Tạm dừng (bấm trái biểu tượng)"
     A_TrayMenu.Add(trayRunName, (*) => TrayToggleRun())
     A_TrayMenu.Default := trayRunName
-    A_TrayMenu.Add("Dat lai trang thai (huy ghi am)", (*) => ResetRecording())
+    A_TrayMenu.Add("Đặt lại trạng thái (hủy ghi âm)", (*) => ResetRecording())
     A_TrayMenu.Add()
 
     appSubMenu := Menu()
@@ -1309,20 +1354,20 @@ SetupTray() {
         if (k = APP_NAME)
             appSubMenu.Check(lbl)
     }
-    A_TrayMenu.Add("Ung dung B", appSubMenu)
-    trayPinName := "Chon cua so " APP_NAME " muc tieu..."
+    A_TrayMenu.Add("Ứng dụng B", appSubMenu)
+    trayPinName := "Chọn cửa sổ " APP_NAME " mục tiêu..."
     A_TrayMenu.Add(trayPinName, (*) => SelectBWindow())
-    trayArrName := "Dua cua so " APP_NAME " ve vi tri da luu"
+    trayArrName := "Đưa cửa sổ " APP_NAME " về vị trí đã lưu"
     A_TrayMenu.Add(trayArrName, (*) => ArrangeNow())
     A_TrayMenu.Add()
-    A_TrayMenu.Add("Cai dat...", (*) => ShowSettings())
-    A_TrayMenu.Add("Hien nut mic noi", TrayToggleMic)
-    A_TrayMenu.Add("Xem thong tin cua so duoi chuot (sau 3 giay)", (*) => WinInfoLater())
+    A_TrayMenu.Add("Cài đặt...", (*) => ShowSettings())
+    A_TrayMenu.Add("Hiện nút mic nổi", TrayToggleMic)
+    A_TrayMenu.Add("Xem thông tin cửa sổ dưới chuột (sau 3 giây)", (*) => WinInfoLater())
     if cfgOn
-        A_TrayMenu.Check("Hien nut mic noi")
+        A_TrayMenu.Check("Hiện nút mic nổi")
 
-    iconRun := dataDir "\tray_6.1_run.ico"
-    iconPaused := dataDir "\tray_6.1_paused.ico"
+    iconRun := dataDir "\tray_6.2_run.ico"
+    iconPaused := dataDir "\tray_6.2_paused.ico"
     try {
         if (!FileExist(iconRun) || FileGetSize(iconRun) = 0)
             BuildTrayIcon(iconRun, 43, 108, 176)
@@ -1355,11 +1400,11 @@ TrayNotify(wParam, lParam, msg, hwnd) {
 TrayToggleRun(*) {
     global paused, trayBusy
     if (trayBusy || toggling) {
-        Tip("VoiceToApp dang xu ly, hay bam lai sau it giay.", 2500)
+        Tip("VoiceToApp đang xử lý, hãy bấm lại sau ít giây.", 2500)
         return
     }
     if (calibName != "") {
-        Tip("Hay bam Enter hoac Esc de ket thuc cai vi tri nut truoc.", 3000)
+        Tip("Hãy bấm Enter hoặc Esc để kết thúc cài vị trí nút trước.", 3000)
         return
     }
     trayBusy := true
@@ -1368,7 +1413,7 @@ TrayToggleRun(*) {
             if recording {
                 ToggleVoice()
                 if recording {
-                    Tip("Chua dung duoc ghi am, nen chua tam dung. Thu lai.", 3500)
+                    Tip("Chưa dừng được ghi âm, nên chưa tạm dừng. Thử lại.", 3500)
                     return
                 }
             }
@@ -1378,8 +1423,8 @@ TrayToggleRun(*) {
         }
         ApplyPausedState()
         WriteLog(paused ? "TAM DUNG qua bieu tuong khay" : "TIEP TUC qua bieu tuong khay")
-        Tip(paused ? "DA TAM DUNG VoiceToApp (bieu tuong do). Bam trai bieu tuong khay de tiep tuc."
-            : "DA TIEP TUC VoiceToApp.", 3000)
+        Tip(paused ? "ĐÃ TẠM DỪNG VoiceToApp (biểu tượng đỏ). Bấm trái biểu tượng khay để tiếp tục."
+            : "ĐÃ TIẾP TỤC VoiceToApp.", 3000)
     } finally {
         trayBusy := false
     }
@@ -1393,7 +1438,7 @@ ApplyPausedState() {
 
 SetTrayState() {
     global trayRunName
-    newName := paused ? "Tiep tuc (bam trai bieu tuong)" : "Tam dung (bam trai bieu tuong)"
+    newName := paused ? "Tiếp tục (bấm trái biểu tượng)" : "Tạm dừng (bấm trái biểu tượng)"
     if (newName != trayRunName) {
         try {
             A_TrayMenu.Rename(trayRunName, newName)
@@ -1401,7 +1446,7 @@ SetTrayState() {
             A_TrayMenu.Default := newName
         }
     }
-    A_IconTip := "VoiceToApp Rev6.1 - " APP_NAME (paused ? " - DANG TAM DUNG (bam trai de tiep tuc)" : " - dang chay (bam trai de tam dung)")
+    A_IconTip := "VoiceToApp Rev6.2 - " APP_NAME (paused ? " - ĐANG TẠM DỪNG (bấm trái để tiếp tục)" : " - đang chạy (bấm trái để tạm dừng)")
     ico := paused ? iconPaused : iconRun
     if (ico != "") {
         try TraySetIcon(ico)
@@ -1496,9 +1541,9 @@ ApplyMicSettings() {
     if cfgOn {
         if !paused
             MicInit()
-        A_TrayMenu.Check("Hien nut mic noi")
+        A_TrayMenu.Check("Hiện nút mic nổi")
     } else {
-        A_TrayMenu.Uncheck("Hien nut mic noi")
+        A_TrayMenu.Uncheck("Hiện nút mic nổi")
     }
 }
 
@@ -1528,86 +1573,86 @@ ShowSettings(tabNo := 1) {
     if (activeKey != "") {
         try Hotkey(activeKey, "Off")
     }
-    g := Gui("+AlwaysOnTop", "Cai dat VoiceToApp Rev6.1 - " APP_NAME)
+    g := Gui("+AlwaysOnTop", "Cài đặt VoiceToApp Rev6.2 - " APP_NAME)
     g.SetFont("s10")
     settingsGui := g
-    tabs := g.Add("Tab3", "w510 h640", ["Vi tri nut", "Phim tat & Chung", "Nut mic noi"])
+    tabs := g.Add("Tab3", "w510 h640", ["Vị trí nút", "Phím tắt & Chung", "Nút mic nổi"])
 
     ; ===== The 1: dieu khien & vi tri nut =====
     curMode := ReadAppControlMode()
     curMicKey := ReadAppMicKey()
     curInKey := ReadAppInputKey()
-    g.Add("Text", "w480", "Che do dieu khien " APP_NAME ":")
-    ddlMode := g.Add("DropDownList", "w480 Choose" (curMode = "hotkey" ? 2 : 1), ["Bam theo toa do (mac dinh - dung duoc cho moi app)", "Dung phim tat cua app (khong can toa do, khong doi cua so)"])
-    g.Add("Text", "xm+12 y+8 w185", "Phim bat/tat mic trong " APP_NAME ":")
+    g.Add("Text", "w480", "Chế độ điều khiển " APP_NAME ":")
+    ddlMode := g.Add("DropDownList", "w480 Choose" (curMode = "hotkey" ? 2 : 1), ["Bấm theo tọa độ (mặc định - dùng được cho mọi app)", "Dùng phím tắt của app (không cần tọa độ, không dời cửa sổ)"])
+    g.Add("Text", "xm+12 y+8 w185", "Phím bật/tắt mic trong " APP_NAME ":")
     hkAppMic := g.Add("Hotkey", "x+6 w130", curMicKey)
     g.Add("Text", "x+10 w140", "(VD: Agy = Ctrl+M)")
-    g.Add("Text", "xm+12 y+6 w185", "Phim focus o nhap (tuy chon):")
+    g.Add("Text", "xm+12 y+6 w185", "Phím focus ô nhập (tùy chọn):")
     hkAppIn := g.Add("Hotkey", "x+6 w130", curInKey)
     g.Add("Text", "x+10 w140", "(VD: Agy = Ctrl+L)")
-    cbAutoLay := g.Add("Checkbox", "xm+12 y+10 w470", "Tu dua cua so " APP_NAME " ve vi tri da luu (chi ap dung che do toa do)")
+    cbAutoLay := g.Add("Checkbox", "xm+12 y+10 w470", "Tự đưa cửa sổ " APP_NAME " về vị trí đã lưu (chỉ áp dụng chế độ tọa độ)")
     cbAutoLay.Value := cfgAutoLayout ? 1 : 0
 
-    g.Add("Text", "xm+12 y+12 w480", "Profile man hinh: " DisplayFriendlyName())
-    g.Add("Text", "xm+12 y+4 w480", "Che do toa do: bam 'Cai' -> re chuot len nut roi bam Enter (Esc huy).")
-    g.Add("Text", "xm+12 y+10 w155", "Nut MIC (bat ghi am)")
+    g.Add("Text", "xm+12 y+12 w480", "Profile màn hình: " DisplayFriendlyName())
+    g.Add("Text", "xm+12 y+4 w480", "Chế độ tọa độ: bấm 'Cài' -> rê chuột lên nút rồi bấm Enter (Esc hủy).")
+    g.Add("Text", "xm+12 y+10 w155", "Nút MIC (bật ghi âm)")
     stMic := g.Add("Text", "x+6 w185", CalibStatus("Mic"))
-    bMic := g.Add("Button", "x+6 w70", "Cai")
-    g.Add("Text", "xm+12 y+8 w155", "O NHAP CHU")
+    bMic := g.Add("Button", "x+6 w70", "Cài")
+    g.Add("Text", "xm+12 y+8 w155", "Ô NHẬP CHỮ")
     stIn := g.Add("Text", "x+6 w185", CalibStatus("Input"))
-    bIn := g.Add("Button", "x+6 w70", "Cai")
-    g.Add("Text", "xm+12 y+8 w155", "Nut DUNG (neu co)")
+    bIn := g.Add("Button", "x+6 w70", "Cài")
+    g.Add("Text", "xm+12 y+8 w155", "Nút DỪNG (nếu có)")
     stStop := g.Add("Text", "x+6 w185", CalibStatus("Stop"))
-    bStop := g.Add("Button", "x+6 w70", "Cai")
-    g.Add("Text", "xm+12 y+6 w480", "Nut DUNG chi hien khi dang ghi am. Bo qua neu nut Mic kiem luon dung.")
-    bClearStop := g.Add("Button", "xm+12 y+6 w190", "Xoa nut DUNG da cai")
-    bResetProf := g.Add("Button", "x+10 w220", "Xoa profile man hinh nay")
-    bArr := g.Add("Button", "xm+12 y+10 w250", "Dua " APP_NAME " ve vi tri da luu")
-    bPickWin := g.Add("Button", "x+10 w210", "Chon cua so " APP_NAME "...")
+    bStop := g.Add("Button", "x+6 w70", "Cài")
+    g.Add("Text", "xm+12 y+6 w480", "Nút DỪNG chỉ hiện khi đang ghi âm. Bỏ qua nếu nút Mic kiêm luôn dừng.")
+    bClearStop := g.Add("Button", "xm+12 y+6 w190", "Xóa nút DỪNG đã cài")
+    bResetProf := g.Add("Button", "x+10 w220", "Xóa profile màn hình này")
+    bArr := g.Add("Button", "xm+12 y+10 w250", "Đưa " APP_NAME " về vị trí đã lưu")
+    bPickWin := g.Add("Button", "x+10 w210", "Chọn cửa sổ " APP_NAME "...")
     savedW := ReadBIni("WinW", "")
     savedH := ReadBIni("WinH", "")
-    pinNote := pinnedHwnd ? " | Dang ghim #" pinnedHwnd : " | Tu dong chon cua so"
-    stLayout := g.Add("Text", "xm+12 y+6 w480", "Cua so luc cai: " (savedW != "" ? savedW "x" savedH " px" : "chua cai") pinNote)
+    pinNote := pinnedHwnd ? " | Đang ghim #" pinnedHwnd : " | Tự động chọn cửa sổ"
+    stLayout := g.Add("Text", "xm+12 y+6 w480", "Cửa sổ lúc cài: " (savedW != "" ? savedW "x" savedH " px" : "chưa cài") pinNote)
 
     ; ===== The 2: phim tat & chung =====
     tabs.UseTab(2)
-    cbKey := g.Add("Checkbox", "w470", "Dung phim tat bat/tat ghi am")
+    cbKey := g.Add("Checkbox", "w470", "Dùng phím tắt bật/tắt ghi âm")
     cbKey.Value := cfgKeyOn ? 1 : 0
-    g.Add("Text", "xm+12 y+10 w200", "Phim tat (bam to hop phim):")
+    g.Add("Text", "xm+12 y+10 w200", "Phím tắt (bấm tổ hợp phím):")
     hkc := g.Add("Hotkey", "x+0 w200", cfgKey)
-    cbKeepClip := g.Add("Checkbox", "xm+12 y+14 w470", "Bao toan clipboard goc sau khi dan chu xong")
+    cbKeepClip := g.Add("Checkbox", "xm+12 y+14 w470", "Bảo toàn clipboard gốc sau khi dán chữ xong")
     cbKeepClip.Value := cfgKeepClip ? 1 : 0
-    cbBeep := g.Add("Checkbox", "xm+12 y+8 w470", "Phat tieng bip khi bat/dung ghi am")
+    cbBeep := g.Add("Checkbox", "xm+12 y+8 w470", "Phát tiếng bíp khi bật/dừng ghi âm")
     cbBeep.Value := cfgBeep ? 1 : 0
-    g.Add("Text", "xm+12 y+12 w470", "Bam TRAI mot lan vao bieu tuong o khay he thong de TAM DUNG (bieu tuong DO), bam lan nua de TIEP TUC. Chuot phai de doi ung dung B (Agy/Claude/Gemini/GPT).")
-    g.Add("Text", "xm+12 y+8 w470", "Luu y Word: F8 va Ctrl+Shift+F8..F12 trung lenh cua Word; neu hay xung dot, bo tick phim tat va dung nut mic noi.")
-    bInfo := g.Add("Button", "xm+12 y+16 w380", "Xem thong tin cua so duoi con tro (sau 3 giay)")
-    g.Add("Text", "xm+12 y+6 w470", "(Dung de xem ten tien trinh/tieu de va kiem tra nhan dien o nhap chu.)")
+    g.Add("Text", "xm+12 y+12 w470", "Bấm TRÁI một lần vào biểu tượng ở khay hệ thống để TẠM DỪNG (biểu tượng ĐỎ), bấm lần nữa để TIẾP TỤC. Chuột phải để đổi ứng dụng B (Agy/Claude/Gemini/GPT).")
+    g.Add("Text", "xm+12 y+8 w470", "Lưu ý Word: F8 và Ctrl+Shift+F8..F12 trùng lệnh của Word; nếu hay xung đột, bỏ tick phím tắt và dùng nút mic nổi.")
+    bInfo := g.Add("Button", "xm+12 y+16 w380", "Xem thông tin cửa sổ dưới con trỏ (sau 3 giây)")
+    g.Add("Text", "xm+12 y+6 w470", "(Dùng để xem tên tiến trình/tiêu đề và kiểm tra nhận diện ô nhập chữ.)")
 
     ; ===== The 3: nut mic noi =====
     tabs.UseTab(3)
-    cbOn := g.Add("Checkbox", "w470", "Hien nut mic noi khi bam vao o nhap chu")
+    cbOn := g.Add("Checkbox", "w470", "Hiện nút mic nổi khi bấm vào ô nhập chữ")
     cbOn.Value := cfgOn ? 1 : 0
-    cbUia := g.Add("Checkbox", "xm+12 y+8 w470", "Dung UI Automation de nhan biet o nhap (chinh xac hon; tat neu thay cham)")
+    cbUia := g.Add("Checkbox", "xm+12 y+8 w470", "Dùng UI Automation để nhận biết ô nhập (chính xác hơn; tắt nếu thấy chậm)")
     cbUia.Value := cfgUia ? 1 : 0
-    cbAnchor := g.Add("Checkbox", "xm+12 y+8 w470", "Neo nut mic o goc phai tren o nhap (thay vi canh con tro chuot)")
+    cbAnchor := g.Add("Checkbox", "xm+12 y+8 w470", "Neo nút mic ở góc phải trên ô nhập (thay vì cạnh con trỏ chuột)")
     cbAnchor.Value := cfgAnchorBox ? 1 : 0
-    g.Add("Text", "xm+12 y+12 w210", "Kich thuoc nut mic (16-80):")
+    g.Add("Text", "xm+12 y+12 w210", "Kích thước nút mic (16-80):")
     edSize := g.Add("Edit", "x+0 w70 Number", cfgSize)
-    g.Add("Text", "xm+12 y+8 w210", "Chu ky nhap nhay (150-2000 ms):")
+    g.Add("Text", "xm+12 y+8 w210", "Chu kỳ nhấp nháy (150-2000 ms):")
     edBlink := g.Add("Edit", "x+0 w70 Number", cfgBlink)
-    g.Add("Text", "xm+12 y+12 w470", "Ung dung loai tru (khong hien nut mic khi bam vao o nhap cua chung):")
+    g.Add("Text", "xm+12 y+12 w470", "Ứng dụng loại trừ (không hiện nút mic khi bấm vào ô nhập của chúng):")
     lb := g.Add("ListBox", "xm+12 w470 r5")
     for item in exclList
         lb.Add([item])
-    bDel := g.Add("Button", "xm+12 w150", "Xoa muc dang chon")
-    g.Add("Text", "xm+12 y+8 w470", "Them ung dung (chon tu cua so dang mo hoac go ten tien trinh, vi du zalo.exe):")
+    bDel := g.Add("Button", "xm+12 w150", "Xóa mục đang chọn")
+    g.Add("Text", "xm+12 y+8 w470", "Thêm ứng dụng (chọn từ cửa sổ đang mở hoặc gõ tên tiến trình, ví dụ zalo.exe):")
     cb := g.Add("ComboBox", "xm+12 w340", RunningApps())
-    bAdd := g.Add("Button", "x+8 w110", "Them")
+    bAdd := g.Add("Button", "x+8 w110", "Thêm")
 
     tabs.UseTab()
-    bSave := g.Add("Button", "xm y+14 w120 Default", "Luu")
-    bClose := g.Add("Button", "x+8 w120", "Dong")
+    bSave := g.Add("Button", "xm y+14 w120 Default", "Lưu")
+    bClose := g.Add("Button", "x+8 w120", "Đóng")
     tabs.Choose(tabNo)
 
     DelSel(*) {
@@ -1656,7 +1701,7 @@ ShowSettings(tabNo := 1) {
     SaveAll(*) {
         Collect()
         CloseWin()
-        Tip("Da luu cai dat.", 2000)
+        Tip("Đã lưu cài đặt.", 2000)
     }
     CalibBtn(name, *) {
         Collect()
@@ -1674,9 +1719,9 @@ ShowSettings(tabNo := 1) {
         stMic.Text := CalibStatus("Mic")
         stIn.Text := CalibStatus("Input")
         stStop.Text := CalibStatus("Stop")
-        stLayout.Text := "Cua so luc cai: chua cai" pinNote
+        stLayout.Text := "Cửa sổ lúc cài: chưa cài" pinNote
         WriteLog("Xoa profile man hinh " sec)
-        Tip("Da xoa profile man hinh nay.", 2500)
+        Tip("Đã xóa profile màn hình này.", 2500)
     }
     ArrBtn(*) {
         Collect()
@@ -1715,7 +1760,7 @@ ShowSettings(tabNo := 1) {
 ToggleVoice() {
     global toggling
     if paused {
-        Tip("VoiceToApp dang tam dung. Bam trai bieu tuong khay de tiep tuc.", 3000)
+        Tip("VoiceToApp đang tạm dừng. Bấm trái biểu tượng khay để tiếp tục.", 3000)
         return
     }
     if toggling
@@ -1739,7 +1784,7 @@ ToggleCore() {
     t0 := A_TickCount
     bHwnd := FindB()
     if !bHwnd {
-        Tip("Khong tim thay cua so " APP_NAME ". Hay mo truoc (Cai dat > Phim tat > Xem thong tin cua so).", 4000)
+        Tip("Không tìm thấy cửa sổ " APP_NAME ". Hãy mở trước (Cài đặt > Phím tắt & Chung > Xem thông tin cửa sổ).", 4000)
         WriteLog("Toggle that bai: khong tim thay cua so " APP_NAME)
         return
     }
@@ -1750,7 +1795,7 @@ ToggleCore() {
     appInputKey := ReadAppInputKey()
 
     if (ctrlMode = "hotkey" && appMicKey = "") {
-        Tip("Chua dat phim bat/tat mic cho " APP_NAME ". Mo Cai dat > Vi tri nut.", 4500)
+        Tip("Chưa đặt phím bật/tắt mic cho " APP_NAME ". Mở Cài đặt > Vị trí nút.", 4500)
         WriteLog("Toggle that bai: che do phim tat nhung chua dat AppMicKey")
         return
     }
@@ -1759,7 +1804,7 @@ ToggleCore() {
         ; ---------- BAT MIC ----------
         targetA := WinExist("A")
         if !ActivateWin(bHwnd) {
-            Tip("Khong dua duoc " APP_NAME " len tren cung. Chua bat mic.", 4000)
+            Tip("Không đưa được " APP_NAME " lên trên cùng. Chưa bật mic.", 4000)
             WriteLog("BAT that bai: ActivateWin khong dua duoc " APP_NAME " len tren")
             BackToA()
             return
@@ -1767,7 +1812,7 @@ ToggleCore() {
         if (ctrlMode = "hotkey") {
             Sleep FOCUS_DELAY
             if !SendAppKey(appMicKey) {
-                Tip("Khong gui duoc phim bat mic '" appMicKey "'.", 4000)
+                Tip("Không gửi được phím bật mic '" appMicKey "'.", 4000)
                 WriteLog("BAT that bai: SendAppKey(" appMicKey ") rong")
                 BackToA()
                 return
@@ -1780,7 +1825,7 @@ ToggleCore() {
             }
             Sleep FOCUS_DELAY
             if !ClickBtn(bHwnd, "Mic") {
-                Tip("Khong bam duoc nut Mic (bi che hoac chua cai dat).", 4000)
+                Tip("Không bấm được nút Mic (bị che hoặc chưa cài đặt).", 4000)
                 WriteLog("BAT that bai: ClickBtn(Mic) khong bam duoc")
                 BackToA()
                 return
@@ -1788,7 +1833,7 @@ ToggleCore() {
         }
         recording := true
         PlayBeep(900)
-        ToolTip("Dang ghi am (" APP_NAME ")... bam lai nut mic / phim tat de dung", 20, 20)
+        ToolTip("Đang ghi âm (" APP_NAME ")... bấm lại nút mic / phím tắt để dừng", 20, 20)
         if RETURN_TO_A {
             Sleep BACK_DELAY
             BackToA()
@@ -1801,7 +1846,7 @@ ToggleCore() {
     ; ---------- DUNG VA CHUYEN CHU ----------
     ToolTip()
     if !ActivateWin(bHwnd) {
-        Tip("Khong dua duoc " APP_NAME " len tren cung. Mic van bat, bam lai nut mic.", 4000)
+        Tip("Không đưa được " APP_NAME " lên trên cùng. Mic vẫn bật, bấm lại nút mic.", 4000)
         WriteLog("DUNG that bai: ActivateWin khong dua duoc " APP_NAME " len tren")
         BackToA()
         return
@@ -1813,7 +1858,7 @@ ToggleCore() {
         t1 := A_TickCount
         Sleep STOP_WAIT
         if !EnsureBInputFocused(bHwnd, appInputKey) {
-            Tip("Khong focus duoc vao o nhap chu cua " APP_NAME ". Khong copy.", 4000)
+            Tip("Không focus được vào ô nhập chữ của " APP_NAME ". Không copy.", 4000)
             WriteLog("DUNG loi sau khi gui phim dung: EnsureBInputFocused that bai")
             BackToA()
             return
@@ -1827,7 +1872,7 @@ ToggleCore() {
         Sleep FOCUS_DELAY
         stopName := (ReadBIni("StopX", "") != "") ? "Stop" : "Mic"
         if !ClickBtn(bHwnd, stopName) {
-            Tip("Khong bam duoc nut dung. Mic co the van bat, bam lai nut mic.", 4000)
+            Tip("Không bấm được nút dừng. Mic có thể vẫn bật, bấm lại nút mic.", 4000)
             WriteLog("DUNG that bai: ClickBtn(" stopName ") khong bam duoc")
             BackToA()
             return
@@ -1836,7 +1881,7 @@ ToggleCore() {
         t1 := A_TickCount
         Sleep STOP_WAIT
         if !ClickBtn(bHwnd, "Input") {
-            Tip("Khong bam duoc vao o nhap chu cua " APP_NAME ". Khong copy.", 4000)
+            Tip("Không bấm được vào ô nhập chữ của " APP_NAME ". Không copy.", 4000)
             WriteLog("DUNG loi sau khi bam Stop: ClickBtn(Input) khong bam duoc")
             BackToA()
             return
@@ -1866,7 +1911,7 @@ ToggleCore() {
             actHwnd := WinExist("A")
             actTitle := ""
             try actTitle := WinGetTitle(actHwnd)
-            Tip("Cua so dang active khong phai " APP_NAME ". Huy.", 4000)
+            Tip("Cửa sổ đang active không phải " APP_NAME ". Hủy.", 4000)
             WriteLog("DUNG huy: cua so active (#" actHwnd " '" actTitle "') khong phai " APP_NAME " (#" bHwnd ")")
             RestoreClip(savedClip)
             BackToA()
@@ -1904,7 +1949,7 @@ ToggleCore() {
     }
 
     if (text = "") {
-        Tip("Khong lay duoc chu tu " APP_NAME " (o nhap trong hoac chua dich xong).", 4000)
+        Tip("Không lấy được chữ từ " APP_NAME " (ô nhập trống hoặc chưa dịch xong).", 4000)
         WriteLog("DUNG that bai: text rong sau " MAX_POLL " lan kiem tra (" (A_TickCount - t1) " ms)")
         RestoreClip(savedClip)
         BackToA()
@@ -1913,7 +1958,7 @@ ToggleCore() {
 
     if (StrLen(text) > MAX_SAFE_CHARS) {
         WriteLog("Canh bao: copy duoc " StrLen(text) " ky tu (> " MAX_SAFE_CHARS "), hoi xac nhan")
-        ans := MsgBox("Lay duoc " StrLen(text) " ky tu tu " APP_NAME " (rat dai, co the da chon nham trang).`nBan van muon xoa o nhap va dan vao cua so dich?", "VoiceToApp - Xac nhan", "YesNo Icon!")
+        ans := MsgBox("Lấy được " StrLen(text) " ký tự từ " APP_NAME " (rất dài, có thể đã chọn nhầm trang).`nBạn vẫn muốn xóa ô nhập và dán vào cửa sổ đích?", "VoiceToApp - Xác nhận", "YesNo Icon!")
         if (ans != "Yes") {
             WriteLog("Nguoi dung huy dan vi qua dai")
             RestoreClip(savedClip)
@@ -1930,7 +1975,7 @@ ToggleCore() {
         actHwnd := WinExist("A")
         actTitle := ""
         try actTitle := WinGetTitle(actHwnd)
-        Tip("Cua so " APP_NAME " khong con active. Da giu chu trong clipboard.", 4000)
+        Tip("Cửa sổ " APP_NAME " không còn active. Đã giữ chữ trong clipboard.", 4000)
         WriteLog("DUNG canh bao: mat focus khoi B (#" bHwnd ") sang (#" actHwnd " '" actTitle "') truoc khi xoa o nhap, giu chu trong clipboard")
         return
     }
@@ -1942,7 +1987,7 @@ ToggleCore() {
     }
 
     if (targetA && !ActivateWin(targetA)) {
-        Tip("Chu da nam trong clipboard, hay tu bam Ctrl+V.", 4000)
+        Tip("Chữ đã nằm trong clipboard, hãy tự bấm Ctrl+V.", 4000)
         WriteLog("DUNG canh bao: khong quay ve duoc cua so A, giu chu trong clipboard (" StrLen(text) " ky tu)")
         return
     }

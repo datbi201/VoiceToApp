@@ -13,7 +13,7 @@ import pathlib
 import re
 import sys
 
-REV = "6.1"
+REV = "6.2"
 
 # Danh sach ung dung B -> mau cua so can tim (AutoHotkey WinTitle, khop theo thu tu)
 APPS = {

@@ -3,7 +3,7 @@
 Đây là nguồn quy tắc chính thức của dự án khi làm việc ở thư mục `01_REPO_GITHUB`.
 
 ## Mục đích
-Script AutoHotkey v2 cho Windows. Người dùng ở lại phần mềm A (Zalo, Telegram, Messenger, Word...). Script bật mic ở phần mềm B (`Agy`, `Claude`, `Gemini` hoặc `GPT`), chờ B chuyển giọng nói thành văn bản đã sửa câu, dán chữ về A và khôi phục clipboard gốc. Từ Rev6.0, cả bốn ứng dụng B dùng chung một script thống nhất (`VoiceToApp_Rev6.1.ahk`). Hỗ trợ cả chế độ bấm tọa độ và chế độ gửi phím tắt trực tiếp của app B.
+Script AutoHotkey v2 cho Windows. Người dùng ở lại phần mềm A (Zalo, Telegram, Messenger, Word...). Script bật mic ở phần mềm B (`Agy`, `Claude`, `Gemini` hoặc `GPT`), chờ B chuyển giọng nói thành văn bản đã sửa câu, dán chữ về A và khôi phục clipboard gốc. Từ Rev6.0, cả bốn ứng dụng B dùng chung một script thống nhất (`VoiceToApp_Rev6.2.ahk`). Hỗ trợ cả chế độ bấm tọa độ và chế độ gửi phím tắt trực tiếp của app B.
 
 ## Cấu trúc thư mục
 - Cách tổ chức ba tầng của người dùng (giống các dự án khác): `01_REPO_GITHUB` (bản mới nhất, lên GitHub), `02_LOCAL_RUNTIME` (chạy cục bộ, không lên git), `03_ONEDRIVE_BACKUP` (bản cũ). Không đổi cách tổ chức này.
@@ -14,7 +14,7 @@ Script AutoHotkey v2 cho Windows. Người dùng ở lại phần mềm A (Zalo,
 - Toạ độ nút theo profile màn hình và nhật ký của từng ứng dụng B nằm ở `%LOCALAPPDATA%\VoiceToApp\` (file `<App>.ini`, `<App>.log`, `Settings.ini`). Không đưa lên git.
 
 ## Quy tắc đánh số Rev
-- Hiện tại là **Rev6.1**. Mỗi lần sửa tăng số sau dấu chấm thêm 1: 6.1 rồi **6.2**, 6.3... Số sau dấu chấm là số nguyên, không phải số thập phân, nên sau 6.9 là **6.10**, không phải 7.0.
+- Hiện tại là **Rev6.2**. Mỗi lần sửa tăng số sau dấu chấm thêm 1: 6.2 rồi **6.3**, 6.4... Số sau dấu chấm là số nguyên, không phải số thập phân, nên sau 6.9 là **6.10**, không phải 7.0.
 - Chỉ lên bản lớn tiếp theo (7.0) khi người dùng nói rõ.
 - Khi so sánh Rev bằng script, so theo số nguyên (`commit_rev.ps1` đã dùng `[version]`).
 - Tên file: `VoiceToApp_Rev<số>.ahk`. Dòng đầu phần chú thích trong file ghi đúng số Rev.

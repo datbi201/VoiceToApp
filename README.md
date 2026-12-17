@@ -4,7 +4,7 @@
 
 Script AutoHotkey v2 cho Windows. Bạn nói bằng giọng nói ở ứng dụng AI (**Agy / Antigravity**, **Claude**, **Gemini** hoặc **ChatGPT**), script lấy chữ đã được chỉnh sửa rồi dán vào cửa sổ đang làm việc (Zalo, Telegram, Messenger, Word...) và giữ nguyên clipboard gốc của bạn.
 
-Từ **Rev6.1**, bốn bản được gộp vào một script thống nhất (`VoiceToApp_Rev6.1.ahk`) và hỗ trợ hai chế độ điều khiển: bấm theo tọa độ (mặc định) hoặc gửi phím tắt gốc của app B (như `Ctrl+M` / `Ctrl+L` trên Antigravity, không cần tọa độ hay di chuyển cửa sổ).
+Từ **Rev6.2**, bốn bản được gộp vào một script thống nhất (`VoiceToApp_Rev6.2.ahk`) với giao diện tiếng Việt có dấu đầy đủ, hỗ trợ hai chế độ điều khiển: bấm theo tọa độ (mặc định) hoặc gửi phím tắt gốc của app B (như `Ctrl+M` / `Ctrl+L` trên Antigravity, không cần tọa độ hay di chuyển cửa sổ).
 
 ## Cơ chế chính
 - **Nút mic nổi**: bấm vào ô nhập chữ ở cửa sổ của bạn (Zalo, Telegram, Word...) thì một nút mic tròn nhỏ hiện cạnh con trỏ (hoặc neo góc phải trên ô nhập). Bấm nút: lần 1 bật mic ở ứng dụng AI rồi quay về cửa sổ của bạn; lần 2 dừng mic, lấy chữ và dán về. Chuột phải vào nút mic để dừng, hủy trạng thái ghi âm, ẩn nút hoặc mở Cài đặt.
@@ -28,7 +28,7 @@ Tọa độ lưu ở `%LOCALAPPDATA%\VoiceToApp\<App>.ini`, cài đặt chung l�
 
 ## Các file
 ```text
-├── VoiceToApp_Rev6.1.ahk   # Script thống nhất cho Agy, Claude, Gemini, GPT
+├── VoiceToApp_Rev6.2.ahk   # Script thống nhất cho Agy, Claude, Gemini, GPT
 ├── template/               # Mẫu chung và generate.py (sinh script + kiểm tra trùng tên)
 ├── CLAUDE.md               # Quy tắc dự án
 ├── BAN-GIAO.md             # Trạng thái và việc đang chờ
@@ -46,7 +46,7 @@ MIT License, xem tệp [LICENSE](LICENSE).
 
 **VoiceToApp** is an AutoHotkey v2 script for Windows. You dictate in an AI app (**Agy / Antigravity**, **Claude**, **Gemini** or **ChatGPT**); the script captures the edited text, pastes it into your working window (Zalo, Telegram, Messenger, Word...), and restores your original clipboard.
 
-Starting with **Rev6.0+**, all four targets are unified into a single script (`VoiceToApp_Rev6.1.ahk`). You can launch a specific target via `run_voicetoapp*.bat` or switch the active AI app on the fly from the system tray menu.
+Starting with **Rev6.0+**, all four targets are unified into a single script (`VoiceToApp_Rev6.2.ahk`). You can launch a specific target via `run_voicetoapp*.bat` or switch the active AI app on the fly from the system tray menu.
 
 ### Highlights
 - **Coordinate or Shortcut control mode:** choose per AI app between coordinate clicking (works everywhere) and native app shortcuts (e.g. `Ctrl+M` / `Ctrl+L` on Antigravity — no calibration and no window moving required).
@@ -59,7 +59,7 @@ Starting with **Rev6.0+**, all four targets are unified into a single script (`V
 
 ### Setup (once per display setup)
 1. Install [AutoHotkey v2](https://www.autohotkey.com/).
-2. Run `VoiceToApp_Rev6.1.ahk` (or a `run_voicetoapp*.bat` launcher).
+2. Run `VoiceToApp_Rev6.2.ahk` (or a `run_voicetoapp*.bat` launcher).
 3. Open your AI app and position/size its window as desired.
 4. Right-click the tray icon -> **Settings > Button positions** to calibrate the Mic button, input box, and Stop button (if separate).
 
