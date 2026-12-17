@@ -25,12 +25,12 @@ APP_ORDER := ["Agy", "Claude", "Gemini", "GPT"]
 APP_LABELS := Map("Agy", "Agy (Antigravity)", "Claude", "Claude", "Gemini", "Gemini", "GPT", "GPT")
 
 RETURN_TO_A := true            ; true: bat mic xong quay ve A ngay
-AUTO_LAYOUT := true            ; true: tu dua cua so ve vi tri/kich thuoc da luu
 MAX_SAFE_CHARS := 15000        ; vuot muc nay se hoi xac nhan truoc khi dan (tranh copy nham ca trang)
 ; Cac muc duoi day la GIA TRI MAC DINH cho lan chay dau. Doi bang cua so "Cai dat".
 DEF_APP := "Agy"
 DEF_BEEP := false              ; true: phat tieng bip (cao = bat dau ghi, thap = da dan xong)
 DEF_KEEP_CLIP := true          ; true: khoi phuc clipboard goc sau khi dan xong
+DEF_AUTO_LAYOUT := true        ; true: tu dua cua so ve vi tri/kich thuoc da luu (che do toa do)
 HOTKEY_ON := true              ; true: dung phim tat bat/tat ghi am
 HOTKEY_TOGGLE := "F8"          ; phim tat bat/tat ghi am
 MIC_ICON := true               ; true: bam vao o nhap chu o cua so A thi hien nut mic nho
@@ -79,6 +79,7 @@ settingsGui := 0
 pickGui := 0
 cfgBeep := DEF_BEEP
 cfgKeepClip := DEF_KEEP_CLIP
+cfgAutoLayout := DEF_AUTO_LAYOUT
 cfgOn := MIC_ICON
 cfgUia := MIC_USE_UIA
 cfgAnchorBox := MIC_ANCHOR_BOX
@@ -432,11 +433,11 @@ EnsureLayout(hwnd) {
     if (mm = (wantMax ? 1 : 0) && RectMatch(hwnd, sx, sy, sw, sh))
         return true
 
-    if !AUTO_LAYOUT {
+    if !cfgAutoLayout {
         if RectMatch(hwnd, sx, sy, sw, sh, false)
             return true
         Tip("Kich thuoc cua so " APP_NAME " da doi. Hay cai lai (Cai dat > Vi tri nut).", 5000)
-        WriteLog("AUTO_LAYOUT tat va kich thuoc khong khop " sw "x" sh)
+        WriteLog("Tu dong xep cua so tat va kich thuoc khong khop " sw "x" sh)
         return false
     }
 
@@ -959,6 +960,81 @@ ApplyToggleKey() {
     }
 }
 
+; ---------- CHE DO DIEU KHIEN (TOA DO / PHIM TAT) ----------
+
+DefaultAppMicKey() {
+    return (APP_NAME = "Agy") ? "^m" : ""
+}
+
+DefaultAppInputKey() {
+    return (APP_NAME = "Agy") ? "^l" : ""
+}
+
+ReadAppControlMode() {
+    m := StrLower(Trim(IniRead(ini, "Mode", "ControlMode", "coord")))
+    return (m = "hotkey") ? "hotkey" : "coord"
+}
+
+ReadAppMicKey() {
+    return Trim(IniRead(ini, "Mode", "AppMicKey", DefaultAppMicKey()))
+}
+
+ReadAppInputKey() {
+    return Trim(IniRead(ini, "Mode", "AppInputKey", DefaultAppInputKey()))
+}
+
+WriteAppMode(ctrlMode, micKey, inputKey) {
+    IniWrite((ctrlMode = "hotkey") ? "hotkey" : "coord", ini, "Mode", "ControlMode")
+    IniWrite(Trim(micKey), ini, "Mode", "AppMicKey")
+    IniWrite(Trim(inputKey), ini, "Mode", "AppInputKey")
+}
+
+HotkeyToSend(hk) {
+    hk := Trim(hk)
+    if (hk = "")
+        return ""
+    mods := ""
+    rest := hk
+    while (StrLen(rest) > 1 && InStr("^+!#", SubStr(rest, 1, 1))) {
+        mods .= SubStr(rest, 1, 1)
+        rest := SubStr(rest, 2)
+    }
+    if (StrLen(rest) > 1 && SubStr(rest, 1, 1) != "{")
+        rest := "{" rest "}"
+    return mods rest
+}
+
+SendAppKey(hk) {
+    seq := HotkeyToSend(hk)
+    if (seq = "")
+        return false
+    needReenable := (activeKey != "" && StrLower(hk) = StrLower(activeKey))
+    if needReenable {
+        try Hotkey(activeKey, "Off")
+    }
+    Send seq
+    if needReenable {
+        try Hotkey(activeKey, KeyToggle, "On")
+    }
+    return true
+}
+
+EnsureBInputFocused(bHwnd, appInputKey) {
+    if cfgUia {
+        probe := UiaProbe()
+        if (probe && ClassifyInput(probe))
+            return true
+    }
+    if (appInputKey != "") {
+        SendAppKey(appInputKey)
+        Sleep 80
+        return true
+    }
+    if (ReadBIni("InputX", "") != "")
+        return ClickBtn(bHwnd, "Input")
+    return true
+}
+
 ; ---------- CAI VI TRI NUT ----------
 
 CalibLabel(name) {
@@ -1105,9 +1181,10 @@ IsExcludedApp(pn) {
 }
 
 LoadSettings() {
-    global cfgBeep, cfgKeepClip, cfgOn, cfgUia, cfgAnchorBox, cfgSize, cfgBlink, exclList, cfgKeyOn, cfgKey
+    global cfgBeep, cfgKeepClip, cfgAutoLayout, cfgOn, cfgUia, cfgAnchorBox, cfgSize, cfgBlink, exclList, cfgKeyOn, cfgKey
     cfgBeep := IniRead(settingsIni, "General", "Beep", DEF_BEEP ? 1 : 0) = 1
     cfgKeepClip := IniRead(settingsIni, "General", "KeepClipboard", DEF_KEEP_CLIP ? 1 : 0) = 1
+    cfgAutoLayout := IniRead(settingsIni, "General", "AutoLayout", DEF_AUTO_LAYOUT ? 1 : 0) = 1
     cfgOn := IniRead(settingsIni, "Mic", "Enabled", MIC_ICON ? 1 : 0) = 1
     cfgUia := IniRead(settingsIni, "Mic", "UseUIA", MIC_USE_UIA ? 1 : 0) = 1
     cfgAnchorBox := IniRead(settingsIni, "Mic", "AnchorBox", MIC_ANCHOR_BOX ? 1 : 0) = 1
@@ -1136,6 +1213,7 @@ SaveSettings() {
     IniWrite(APP_NAME, settingsIni, "General", "LastApp")
     IniWrite(cfgBeep ? 1 : 0, settingsIni, "General", "Beep")
     IniWrite(cfgKeepClip ? 1 : 0, settingsIni, "General", "KeepClipboard")
+    IniWrite(cfgAutoLayout ? 1 : 0, settingsIni, "General", "AutoLayout")
     IniWrite(cfgOn ? 1 : 0, settingsIni, "Mic", "Enabled")
     IniWrite(cfgUia ? 1 : 0, settingsIni, "Mic", "UseUIA")
     IniWrite(cfgAnchorBox ? 1 : 0, settingsIni, "Mic", "AnchorBox")
@@ -1448,29 +1526,43 @@ ShowSettings(tabNo := 1) {
     g := Gui("+AlwaysOnTop", "Cai dat VoiceToApp Rev@@REV@@ - " APP_NAME)
     g.SetFont("s10")
     settingsGui := g
-    tabs := g.Add("Tab3", "w500 h560", ["Vi tri nut", "Phim tat & Chung", "Nut mic noi"])
+    tabs := g.Add("Tab3", "w510 h640", ["Vi tri nut", "Phim tat & Chung", "Nut mic noi"])
 
-    ; ===== The 1: vi tri nut =====
-    g.Add("Text", "w470", "Profile man hinh hien tai: " DisplayFriendlyName())
-    g.Add("Text", "w470 y+4", "Moi bo man hinh tu luu toa do rieng (chuyen may / man hinh khong mat). Bam 'Cai' -> re chuot len nut roi bam Enter (Esc huy).")
-    g.Add("Text", "xm+12 y+14 w155", "Nut MIC (bat ghi am)")
-    stMic := g.Add("Text", "x+6 w175", CalibStatus("Mic"))
+    ; ===== The 1: dieu khien & vi tri nut =====
+    curMode := ReadAppControlMode()
+    curMicKey := ReadAppMicKey()
+    curInKey := ReadAppInputKey()
+    g.Add("Text", "w480", "Che do dieu khien " APP_NAME ":")
+    ddlMode := g.Add("DropDownList", "w480 Choose" (curMode = "hotkey" ? 2 : 1), ["Bam theo toa do (mac dinh - dung duoc cho moi app)", "Dung phim tat cua app (khong can toa do, khong doi cua so)"])
+    g.Add("Text", "xm+12 y+8 w185", "Phim bat/tat mic trong " APP_NAME ":")
+    hkAppMic := g.Add("Hotkey", "x+6 w130", curMicKey)
+    g.Add("Text", "x+10 w140", "(VD: Agy = Ctrl+M)")
+    g.Add("Text", "xm+12 y+6 w185", "Phim focus o nhap (tuy chon):")
+    hkAppIn := g.Add("Hotkey", "x+6 w130", curInKey)
+    g.Add("Text", "x+10 w140", "(VD: Agy = Ctrl+L)")
+    cbAutoLay := g.Add("Checkbox", "xm+12 y+10 w470", "Tu dua cua so " APP_NAME " ve vi tri da luu (chi ap dung che do toa do)")
+    cbAutoLay.Value := cfgAutoLayout ? 1 : 0
+
+    g.Add("Text", "xm+12 y+12 w480", "Profile man hinh: " DisplayFriendlyName())
+    g.Add("Text", "xm+12 y+4 w480", "Che do toa do: bam 'Cai' -> re chuot len nut roi bam Enter (Esc huy).")
+    g.Add("Text", "xm+12 y+10 w155", "Nut MIC (bat ghi am)")
+    stMic := g.Add("Text", "x+6 w185", CalibStatus("Mic"))
     bMic := g.Add("Button", "x+6 w70", "Cai")
-    g.Add("Text", "xm+12 y+12 w155", "O NHAP CHU")
-    stIn := g.Add("Text", "x+6 w175", CalibStatus("Input"))
+    g.Add("Text", "xm+12 y+8 w155", "O NHAP CHU")
+    stIn := g.Add("Text", "x+6 w185", CalibStatus("Input"))
     bIn := g.Add("Button", "x+6 w70", "Cai")
-    g.Add("Text", "xm+12 y+12 w155", "Nut DUNG (neu co)")
-    stStop := g.Add("Text", "x+6 w175", CalibStatus("Stop"))
+    g.Add("Text", "xm+12 y+8 w155", "Nut DUNG (neu co)")
+    stStop := g.Add("Text", "x+6 w185", CalibStatus("Stop"))
     bStop := g.Add("Button", "x+6 w70", "Cai")
-    g.Add("Text", "xm+12 y+8 w470", "Nut DUNG chi hien khi dang ghi am: bat ghi am o " APP_NAME " truoc roi bam Cai. Bo qua neu nut Mic kiem luon dung.")
-    bClearStop := g.Add("Button", "xm+12 y+8 w190", "Xoa nut DUNG da cai")
+    g.Add("Text", "xm+12 y+6 w480", "Nut DUNG chi hien khi dang ghi am. Bo qua neu nut Mic kiem luon dung.")
+    bClearStop := g.Add("Button", "xm+12 y+6 w190", "Xoa nut DUNG da cai")
     bResetProf := g.Add("Button", "x+10 w220", "Xoa profile man hinh nay")
-    bArr := g.Add("Button", "xm+12 y+16 w250", "Dua " APP_NAME " ve vi tri da luu")
+    bArr := g.Add("Button", "xm+12 y+10 w250", "Dua " APP_NAME " ve vi tri da luu")
     bPickWin := g.Add("Button", "x+10 w210", "Chon cua so " APP_NAME "...")
     savedW := ReadBIni("WinW", "")
     savedH := ReadBIni("WinH", "")
     pinNote := pinnedHwnd ? " | Dang ghim #" pinnedHwnd : " | Tu dong chon cua so"
-    stLayout := g.Add("Text", "xm+12 y+8 w470", "Cua so luc cai: " (savedW != "" ? savedW "x" savedH " px" : "chua cai") pinNote)
+    stLayout := g.Add("Text", "xm+12 y+6 w480", "Cua so luc cai: " (savedW != "" ? savedW "x" savedH " px" : "chua cai") pinNote)
 
     ; ===== The 2: phim tat & chung =====
     tabs.UseTab(2)
@@ -1533,7 +1625,10 @@ ShowSettings(tabNo := 1) {
         cb.Text := ""
     }
     Collect(*) {
-        global cfgBeep, cfgKeepClip, cfgOn, cfgUia, cfgAnchorBox, cfgSize, cfgBlink, exclList, cfgKeyOn, cfgKey
+        global cfgBeep, cfgKeepClip, cfgAutoLayout, cfgOn, cfgUia, cfgAnchorBox, cfgSize, cfgBlink, exclList, cfgKeyOn, cfgKey
+        ctrlMode := (ddlMode.Value = 2) ? "hotkey" : "coord"
+        WriteAppMode(ctrlMode, hkAppMic.Value, hkAppIn.Value)
+        cfgAutoLayout := (cbAutoLay.Value = 1)
         cfgBeep := (cbBeep.Value = 1)
         cfgKeepClip := (cbKeepClip.Value = 1)
         cfgOn := (cbOn.Value = 1)
@@ -1645,6 +1740,15 @@ ToggleCore() {
     }
     bProc := WinGetProcessName(bHwnd)
     MouseGetPos(&ox, &oy)
+    ctrlMode := ReadAppControlMode()
+    appMicKey := ReadAppMicKey()
+    appInputKey := ReadAppInputKey()
+
+    if (ctrlMode = "hotkey" && appMicKey = "") {
+        Tip("Chua dat phim bat/tat mic cho " APP_NAME ". Mo Cai dat > Vi tri nut.", 4500)
+        WriteLog("Toggle that bai: che do phim tat nhung chua dat AppMicKey")
+        return
+    }
 
     if !recording {
         ; ---------- BAT MIC ----------
@@ -1655,17 +1759,27 @@ ToggleCore() {
             BackToA()
             return
         }
-        if !EnsureLayout(bHwnd) {
-            WriteLog("BAT that bai: EnsureLayout khong dat")
-            BackToA()
-            return
-        }
-        Sleep FOCUS_DELAY
-        if !ClickBtn(bHwnd, "Mic") {
-            Tip("Khong bam duoc nut Mic (bi che hoac chua cai dat).", 4000)
-            WriteLog("BAT that bai: ClickBtn(Mic) khong bam duoc")
-            BackToA()
-            return
+        if (ctrlMode = "hotkey") {
+            Sleep FOCUS_DELAY
+            if !SendAppKey(appMicKey) {
+                Tip("Khong gui duoc phim bat mic '" appMicKey "'.", 4000)
+                WriteLog("BAT that bai: SendAppKey(" appMicKey ") rong")
+                BackToA()
+                return
+            }
+        } else {
+            if !EnsureLayout(bHwnd) {
+                WriteLog("BAT that bai: EnsureLayout khong dat")
+                BackToA()
+                return
+            }
+            Sleep FOCUS_DELAY
+            if !ClickBtn(bHwnd, "Mic") {
+                Tip("Khong bam duoc nut Mic (bi che hoac chua cai dat).", 4000)
+                WriteLog("BAT that bai: ClickBtn(Mic) khong bam duoc")
+                BackToA()
+                return
+            }
         }
         recording := true
         PlayBeep(900)
@@ -1675,7 +1789,7 @@ ToggleCore() {
             BackToA()
         }
         SetPos(ox, oy)
-        WriteLog("BAT xong sau " (A_TickCount - t0) " ms")
+        WriteLog("BAT xong" (ctrlMode = "hotkey" ? " (phim tat " appMicKey ")" : "") " sau " (A_TickCount - t0) " ms")
         return
     }
 
@@ -1687,27 +1801,41 @@ ToggleCore() {
         BackToA()
         return
     }
-    if !EnsureLayout(bHwnd) {
-        WriteLog("DUNG that bai: EnsureLayout khong dat")
-        BackToA()
-        return
-    }
-    Sleep FOCUS_DELAY
-    stopName := (ReadBIni("StopX", "") != "") ? "Stop" : "Mic"
-    if !ClickBtn(bHwnd, stopName) {
-        Tip("Khong bam duoc nut dung. Mic co the van bat, bam lai nut mic.", 4000)
-        WriteLog("DUNG that bai: ClickBtn(" stopName ") khong bam duoc")
-        BackToA()
-        return
-    }
-    recording := false
-    t1 := A_TickCount
-    Sleep STOP_WAIT
-    if !ClickBtn(bHwnd, "Input") {
-        Tip("Khong bam duoc vao o nhap chu cua " APP_NAME ". Khong copy.", 4000)
-        WriteLog("DUNG loi sau khi bam Stop: ClickBtn(Input) khong bam duoc")
-        BackToA()
-        return
+    if (ctrlMode = "hotkey") {
+        Sleep FOCUS_DELAY
+        SendAppKey(appMicKey)
+        recording := false
+        t1 := A_TickCount
+        Sleep STOP_WAIT
+        if !EnsureBInputFocused(bHwnd, appInputKey) {
+            Tip("Khong focus duoc vao o nhap chu cua " APP_NAME ". Khong copy.", 4000)
+            WriteLog("DUNG loi sau khi gui phim dung: EnsureBInputFocused that bai")
+            BackToA()
+            return
+        }
+    } else {
+        if !EnsureLayout(bHwnd) {
+            WriteLog("DUNG that bai: EnsureLayout khong dat")
+            BackToA()
+            return
+        }
+        Sleep FOCUS_DELAY
+        stopName := (ReadBIni("StopX", "") != "") ? "Stop" : "Mic"
+        if !ClickBtn(bHwnd, stopName) {
+            Tip("Khong bam duoc nut dung. Mic co the van bat, bam lai nut mic.", 4000)
+            WriteLog("DUNG that bai: ClickBtn(" stopName ") khong bam duoc")
+            BackToA()
+            return
+        }
+        recording := false
+        t1 := A_TickCount
+        Sleep STOP_WAIT
+        if !ClickBtn(bHwnd, "Input") {
+            Tip("Khong bam duoc vao o nhap chu cua " APP_NAME ". Khong copy.", 4000)
+            WriteLog("DUNG loi sau khi bam Stop: ClickBtn(Input) khong bam duoc")
+            BackToA()
+            return
+        }
     }
     Sleep 60
 
